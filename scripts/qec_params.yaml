@@ -6,7 +6,7 @@
 #πλατος στην συχνοτητα μετα το stage 1 = σ_eff <σ0 -> 1/σ_eff^2 = 1/σ0^2 + 1/σa^2
 #n=κ/Ω , Tenv / T
 clean_state:
-  sigma_0: 0.4 
+  sigma_0: 0.4 #the time width will be 1/kappa = 0.05
   kappa: 20.0
 
 optical_channel_noise:
@@ -23,7 +23,7 @@ plotting:
   #n_teeth: 50
 
   w_range_factor: 6.8
-  t_range_factor: 10.1
+  t_range_factor: 13.1
   wigner_factor_t: 8
   wigner_factor_w: 4.2
   wigner_factor: 4.5

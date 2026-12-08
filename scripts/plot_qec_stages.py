@@ -84,9 +84,10 @@ def generate_qec_stages_plot(save_path="qec_stages_process.png", config_file="qe
 
     '''noise channel application'''
     # frequency broadening
-    sigma_broad_f=np.sqrt(sigma_0**2 + sigma_w_noise**2) #below equation 54 in overleaf
+    sigma_broad_f=np.sqrt(sigma_0**2 + 2*sigma_w_noise**2) #below equation 54 in overleaf
+
     #safe to say that the time width did the same 
-    sigma_broad_t=np.sqrt(sigma_t0**2 + sigma_t_noise**2)
+    sigma_broad_t=np.sqrt(sigma_t0**2 + 2*sigma_t_noise**2)
 
 
     '''round 1 - freq'''
@@ -161,8 +162,8 @@ def generate_qec_stages_plot(save_path="qec_stages_process.png", config_file="qe
         },
         {
             "name": "Stage 2: After Channel Degradation",
-            "desc": r"Noisy state: shifted by $(\tau, \mu)$, broadened by $\sigma_\omega, \sigma_t$",
-            "mu": mu, "tau": tau,
+            "desc": r"Incoherent mixed state: broadened by $\sigma_\omega, \sigma_t$ and dephased ($\mathcal{P} < 1$)",
+            "mu": 0.0, "tau": 0.0,
             "sigma_w": sigma_broad_f,
             "sigma_t": sigma_broad_t,
             "T_env": T_env0, "kappa": kappa,
@@ -170,8 +171,8 @@ def generate_qec_stages_plot(save_path="qec_stages_process.png", config_file="qe
         },
         {
             "name": "Stage 3: After Round 1 (Freq Round)",
-            "desc": r"$\mu \to 0$ cancelled, frequency re-narrowed ($\sigma_{\mathrm{eff}} < \sigma_0$), time anti-squeezed",
-            "mu": 0.0, "tau": tau,
+            "desc": r"Frequency re-narrowed ($\sigma_{\mathrm{eff}} < \sigma_0$), time envelope expanded",
+            "mu": 0.0, "tau": 0.0,
             "sigma_w": sigma_f_r1,
             "sigma_t": sigma_broad_t,
             "T_env": T_env_r1, "kappa": kappa,
@@ -179,7 +180,7 @@ def generate_qec_stages_plot(save_path="qec_stages_process.png", config_file="qe
         },
         {
             "name": "Stage 4: After Round 2 (Time Round)",
-            "desc": r"$\tau \to 0$ cancelled, pulses re-narrowed ($\sigma_{t,\mathrm{eff}} < \sigma_{t,0}$), restored state",
+            "desc": r"Pulses re-narrowed ($\sigma_{t,\mathrm{eff}} < \sigma_{t,0}$), coherence & $\mathcal{P}\to 1$ restored",
             "mu": 0.0, "tau": 0.0,
             "sigma_w": sigma_f_r1,
             "sigma_t": sigma_t_r2,
@@ -263,6 +264,7 @@ def generate_qec_stages_plot(save_path="qec_stages_process.png", config_file="qe
     })
 
     fig, axes = plt.subplots(4, cols, figsize=(10.5, 9.5), dpi=300)
+    vmax0 = None
 
     for idx, (st, row_axes) in enumerate(zip(stages, axes)):
        # print(f"Stage {idx}: ")
@@ -287,7 +289,7 @@ def generate_qec_stages_plot(save_path="qec_stages_process.png", config_file="qe
         ax_f.set_xlim(-w_factor, w_factor)
         ax_f.set_ylim(-0.05, 1.15)
         ax_f.set_ylabel(r'Intensity $|\tilde{\psi}(\omega)|^2$')
-        ax_f.set_title(f"{st['name']} – Frequency", pad=5)
+       # ax_f.set_title(f"{st['name']} – Frequency", pad=5)
         ax_f.grid(True, alpha=0.25)
         if idx == 0:
             ax_f.legend(loc='upper right', framealpha=0.9)
@@ -301,7 +303,7 @@ def generate_qec_stages_plot(save_path="qec_stages_process.png", config_file="qe
         ax_t.set_xlim(-t_factor, t_factor)
         ax_t.set_ylim(-0.05, 1.15)
         ax_t.set_ylabel(r'Intensity $|\psi(t)|^2$')
-        ax_t.set_title(f"{st['name']} – Time", pad=5)
+      #  ax_t.set_title(f"{st['name']} – Time", pad=5)
         ax_t.grid(True, alpha=0.25)
         if idx == 0:
             ax_t.legend(loc='upper right', framealpha=0.9)
@@ -325,30 +327,36 @@ def generate_qec_stages_plot(save_path="qec_stages_process.png", config_file="qe
                 Omega=Omega,
                 n_teeth=6
             )
-            vmax = np.max(np.abs(W))
-            norm = TwoSlopeNorm(vmin=-vmax, vcenter=0.0, vmax=vmax)
+            if vmax0 is None:
+                vmax0 = np.max(np.abs(W))
+            norm = TwoSlopeNorm(vmin=-vmax0, vcenter=0.0, vmax=vmax0)
+            levels = np.linspace(-vmax0, vmax0, 61)
 
-            cf = ax_w.contourf(T_mesh / T, W_mesh / Omega, W, 60, cmap='RdBu_r', norm=norm)
+            cf = ax_w.contourf(
+                T_mesh / T, W_mesh / Omega, W, levels=levels,
+                cmap='RdBu_r', norm=norm, extend='both'
+            )
             ax_w.axhline(0, color='black', ls='--', lw=0.8, alpha=0.4)
             ax_w.axvline(0, color='black', ls='--', lw=0.8, alpha=0.4)
             for k in [-1, 1]:
                 ax_w.axvline(k, color='gray', ls=':', lw=0.7, alpha=0.4)
                 ax_w.axhline(k, color='gray', ls=':', lw=0.7, alpha=0.4)
 
-            if st["tau"] != 0.0 or st["mu"] != 0.0:
-                ax_w.scatter([st["tau"] / T], [st["mu"] / Omega], color='gold',
-                            edgecolor='black', s=28, zorder=6, label=r'Shift $(\tau, \mu)$')
-                ax_w.annotate('', xy=(st["tau"]/T, st["mu"]/Omega), xytext=(0, 0),
-                            arrowprops=dict(arrowstyle="->", color="black", lw=1.3))
-                ax_w.legend(loc='upper right', framealpha=0.9, fontsize=8.0)
+            # if st["tau"] != 0.0 or st["mu"] != 0.0:
+            #     ax_w.scatter([st["tau"] / T], [st["mu"] / Omega], color='gold',
+            #                 edgecolor='black', s=28, zorder=6, label=r'Shift $(\tau, \mu)$')
+            #     ax_w.annotate('', xy=(st["tau"]/T, st["mu"]/Omega), xytext=(0, 0),
+            #                 arrowprops=dict(arrowstyle="->", color="black", lw=1.3))
+            #     ax_w.legend(loc='upper right', framealpha=0.9, fontsize=8.0)
 
             ax_w.set_xlim(-wigner_factor_t, wigner_factor_t)
             ax_w.set_ylim(-wigner_factor_w, wigner_factor_w)
             ax_w.set_xlabel(r'Arrival time $t / T$')
             ax_w.set_ylabel(r'Detuning $\omega / \Omega$')
-            ax_w.set_title(rf"{st['name']} – Wigner $W(t, \omega)$", pad=5)
+          #  ax_w.set_title(rf"{st['name']} – Wigner $W(t, \omega)$", pad=5)
             cb = fig.colorbar(cf, ax=ax_w, fraction=0.046, pad=0.04)
             cb.set_label(r'$W(t, \omega)$', fontsize=8.5)
+           
        # else:
            # print("We are not plotting the wigner rn")
            
@@ -371,5 +379,6 @@ def generate_qec_stages_plot(save_path="qec_stages_process.png", config_file="qe
 if __name__ == "__main__":
     script_dir = os.path.dirname(os.path.abspath(__file__))
     figures_dir = os.path.join(script_dir, "..", "figures")
-    out_file = os.path.join(figures_dir, "stages_wigner.png") if os.path.isdir(figures_dir) else "stages_wigner.png"
-    generate_qec_stages_plot(save_path=out_file, plot_wigner=True)
+    path="check_no_wigner.png"
+    out_file = os.path.join(figures_dir, path) if os.path.isdir(figures_dir) else path
+    generate_qec_stages_plot(save_path=out_file, plot_wigner=False)
